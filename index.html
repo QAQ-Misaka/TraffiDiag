@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>城市交叉口配时自动诊断系统 - Multi-Agent Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-primary: #3b82f6;
+            --accent-success: #10b981;
+            --accent-warning: #f59e0b;
+            --accent-danger: #ef4444;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Header Styling */
+        header {
+            background-color: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 20px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        header h1::before {
+            content: "";
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            background-color: var(--accent-primary);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .system-status {
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-success);
+            border-radius: 50%;
+        }
+
+        /* Main Dashboard Layout */
+        .dashboard-container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1600px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* Left Control Panel */
+        .control-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--text-main);
+            border-left: 4px solid var(--accent-primary);
+            padding-left: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 12px;
+            border-radius: 6px;
+            outline: none;
+            font-size: 13px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .slider-val {
+            font-size: 13px;
+            font-weight: bold;
+            min-width: 40px;
+            text-align: right;
+            color: var(--accent-primary);
+        }
+
+        .btn-diagnose {
+            width: 100%;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 10px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+        }
+
+        .btn-diagnose:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn-diagnose:active {
+            transform: translateY(1px);
+        }
+
+        /* Terminal Console Grid */
+        .terminal-box {
+            background-color: #050b14;
+            border: 1px solid var(--border-color);
+            font-family: 'Courier New', Courier, monospace;
+            padding: 15px;
+            border-radius: 8px;
+            height: 250px;
+            overflow-y: auto;
+            font-size: 12px;
+            line-height: 1.6;
+            color: #38bdf8;
+        }
+
+        .terminal-line {
+            margin-bottom: 6px;
+            word-break: break-all;
+        }
+
+        .tag-parser { color: #a855f7; }
+        .tag-reasoner { color: #f59e0b; }
+        .tag-reporter { color: #10b981; }
+
+        /* Right Content Panel */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .visualization-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Intersection Graphic simulation */
+        .intersection-view {
+            height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: radial-gradient(circle, #1e293b 20%, #0f172a 100%);
+            overflow: hidden;
+        }
+
+        .road-cross {
+            position: absolute;
+            background-color: #334155;
+        }
+        .road-h { width: 100%; height: 80px; }
+        .road-v { width: 80px; height: 100%; }
+        
+        .center-junction {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border: 2px dashed #64748b;
+        }
+
+        .car-dot {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background-color: #60a5fa;
+            border-radius: 50%;
+            box-shadow: 0 0 6px #60a5fa;
+        }
+
+        /* Metric Cards */
+        .metrics-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .metric-mini {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .metric-mini .label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        .metric-mini .value {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        /* Report Section */
+        .report-section {
+            opacity: 0.4;
+            transition: opacity 0.5s;
+        }
+
+        .report-active {
+            opacity: 1;
+        }
+
+        .report-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .chart-mock {
+            height: 160px;
+            display: flex;
+            align-items: flex-end;
+            gap: 20px;
+            padding: 10px 20px;
+            border-bottom: 2px solid var(--border-color);
+            position: relative;
+        }
+
+        .chart-bar-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            justify-content: flex-end;
+        }
+
+        .chart-bar {
+            width: 100%;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            background-color: var(--accent-primary);
+            transition: height 1s ease-out;
+            height: 0;
+            position: relative;
+        }
+
+        .chart-bar-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 8px;
+            white-space: nowrap;
+        }
+
+        .chart-bar-val {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .issue-list {
+            list-style: none;
+        }
+
+        .issue-item {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-left: 4px solid var(--accent-danger);
+            padding: 10px 12px;
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .issue-item.warning {
+            background-color: rgba(245, 158, 111, 0.1);
+            border-left: 4px solid var(--accent-warning);
+        }
+
+        .issue-title {
+            font-weight: 600;
+            margin-bottom: 3px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .issue-desc {
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        /* Animation Keyframes for simulated cars */
+        @keyframes flowRight {
+            0% { left: 0%; top: 145px; opacity: 1; }
+            100% { left: 100%; top: 145px; opacity: 1; }
+        }
+        @keyframes flowDown {
+            0% { top: 0%; left: 185px; opacity: 1; }
+            100% { top: 100%; left: 185px; opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>城市交叉口配时自动诊断系统</h1>
+        <div class="system-status">
+            <div class="status-item"><div class="status-dot"></div>系统引擎：运行正常</div>
+            <div class="status-item">环境: Web Front-End (HTML5)</div>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        
+        <div class="control-sidebar">
+            <div class="card">
+                <div class="card-title">诊断目标与数据录入</div>
+                
+                <div class="form-group">
+                    <label for="intersection-select">选择目标交叉口</label>
+                    <select id="intersection-select" onchange="handleIntersectionChange()">
+                        <option value="guomao">北京东三环 - 国贸桥南交叉口</option>
+                        <option value="zhongguancun">中关村大街 - 知春路交叉口</option>
+                        <option value="chaoyang">朝阳门外大街 - 工体东路口</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>当前周期时长 (秒)</label>
+                    <div class="slider-container">
+                        <input type="range" id="cycle-range" min="90" max="200" value="150" oninput="updateSliderVal('cycle', this.value)">
+                        <span class="slider-val" id="cycle-txt">150s</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>输入交通流饱和度 (度量规模)</label>
+                    <div class="slider-container">
+                        <input type="range" id="volume-range" min="30" max="95" value="78" oninput="updateSliderVal('volume', this.value)">
+                        <span class="slider-val" id="volume-txt">0.78</span>
+                    </div>
+                </div>
+
+                <button class="btn-diagnose" onclick="runAgentDiagnosis()">启动多智能体协同诊断</button>
+            </div>
+
+            <div class="card" style="flex: 1; display: flex; flex-direction: column;">
+                <div class="card-title">AI 智能体实时推理控制台</div>
+                <div class="terminal-box" id="terminal-console">
+                    <div class="terminal-line" style="color: #64748b;">// 等待系统指令下发...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            
+            <div class="visualization-grid">
+                <div class="card" style="padding: 15px;">
+                    <div class="card-title" style="margin-bottom: 10px;">交叉口时空轨迹动态监测模拟</div>
+                    <div class="intersection-view" id="intersection-canvas">
+                        <div class="road-cross road-h"></div>
+                        <div class="road-cross road-v"></div>
+                        <div class="center-junction"></div>
+                        </div>
+                </div>
+
+                <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+                    <div class="card-title" style="margin-bottom: 5px;">运行状态核心指标</div>
+                    <div class="metrics-summary">
+                        <div class="metric-mini">
+                            <div class="label">平均车身延误</div>
+                            <div class="value" id="m-delay" style="color: var(--text-main);">--</div>
+                        </div>
+                        <div class="metric-mini">
+                            <div class="label">绿灯整体利用率</div>
+                            <div class="value" id="m-util" style="color: var(--text-main);">--</div>
+                        </div>
+                        <div class="metric-mini">
+                            <div class="label">最大排队长度</div>
+                            <div class="value" id="m-queue" style="color: var(--text-main);">--</div>
+                        </div>
+                        <div class="metric-mini">
+                            <div class="label">失衡指数 (0-1)</div>
+                            <div class="value" id="m-unbalance" style="color: var(--text-main);">--</div>
+                        </div>
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); text-align: right; margin-top: 10px;">
+                        * 基于输入车流轨迹及饱和流率交叉推算
+                    </div>
+                </div>
+            </div>
+
+            <div class="card report-section" id="report-panel">
+                <div class="card-title">智能配时诊断意见书 (AI Generated)</div>
+                
+                <div class="report-grid">
+                    <div>
+                        <h4 style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">各相位绿灯流率损失及空放时长 (秒)</h4>
+                        <div class="chart-mock">
+                            <div class="chart-bar-container">
+                                <div class="chart-bar" id="bar-1" style="background-color: var(--accent-danger);">
+                                    <span class="chart-bar-val" id="bar-1-v">0</span>
+                                </div>
+                                <div class="chart-bar-label">南北直行 (Phase 1)</div>
+                            </div>
+                            <div class="chart-bar-container">
+                                <div class="chart-bar" id="bar-2" style="background-color: var(--accent-success);">
+                                    <span class="chart-bar-val" id="bar-2-v">0</span>
+                                </div>
+                                <div class="chart-bar-label">南北左转 (Phase 2)</div>
+                            </div>
+                            <div class="chart-bar-container">
+                                <div class="chart-bar" id="bar-3" style="background-color: var(--accent-warning);">
+                                    <span class="chart-bar-val" id="bar-3-v">0</span>
+                                </div>
+                                <div class="chart-bar-label">东西直行 (Phase 3)</div>
+                            </div>
+                            <div class="chart-bar-container">
+                                <div class="chart-bar" id="bar-4" style="background-color: var(--accent-danger);">
+                                    <span class="chart-bar-val" id="bar-4-v">0</span>
+                                </div>
+                                <div class="chart-bar-label">东西左转 (Phase 4)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h4 style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">诊断出的配时缺陷清单</h4>
+                        <ul class="issue-list" id="issue-container">
+                            <li style="color: var(--text-muted); font-size: 13px; text-align: center; padding-top: 30px;">
+                                暂无数据，请先启动智能体诊断。
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        function updateSliderVal(type, val) {
+            if (type === 'cycle') {
+                document.getElementById('cycle-txt').innerText = val + 's';
+            } else if (type === 'volume') {
+                document.getElementById('volume-txt').innerText = (val / 100).toFixed(2);
+            }
+        }
+
+        // Generate mock moving cars in the intersection view
+        function initCarSimulation() {
+            const canvas = document.getElementById('intersection-canvas');
+            const oldCars = canvas.querySelectorAll('.car-dot');
+            oldCars.forEach(c => c.remove());
+
+            for(let i=0; i<12; i++) {
+                const car = document.createElement('div');
+                car.className = 'car-dot';
+                if(Math.random() > 0.5) {
+                    car.style.animation = `flowRight ${2 + Math.random()*3}s linear infinite`;
+                    car.style.animationDelay = `${Math.random() * 4}s`;
+                } else {
+                    car.style.animation = `flowDown ${2 + Math.random()*3}s linear infinite`;
+                    car.style.animationDelay = `${Math.random() * 4}s`;
+                }
+                canvas.appendChild(car);
+            }
+        }
+
+        function handleIntersectionChange() {
+            document.getElementById('report-panel').classList.remove('report-active');
+            document.getElementById('m-delay').innerText = '--';
+            document.getElementById('m-util').innerText = '--';
+            document.getElementById('m-queue').innerText = '--';
+            document.getElementById('m-unbalance').innerText = '--';
+            document.getElementById('m-delay').style.color = 'var(--text-main)';
+            document.getElementById('m-util').style.color = 'var(--text-main)';
+            
+            for(let i=1; i<=4; i++) {
+                document.getElementById('bar-'+i).style.height = '0%';
+                document.getElementById('bar-'+i+'-v').innerText = '0';
+            }
+
+            document.getElementById('issue-container').innerHTML = `
+                <li style="color: var(--text-muted); font-size: 13px; text-align: center; padding-top: 30px;">
+                    路口切换成功，等待重新诊断。
+                </li>
+            `;
+            document.getElementById('terminal-console').innerHTML = `<div class="terminal-line" style="color: #64748b;">// 目标路口已更新，等待运行协同诊断。</div>`;
+        }
+
+        initCarSimulation();
+
+        function logToConsole(text, tagClass, tagName) {
+            const consoleBox = document.getElementById('terminal-console');
+            const line = document.createElement('div');
+            line.className = 'terminal-line';
+            if (tagName) {
+                line.innerHTML = `[<span class="${tagClass}">${tagName}</span>] ${text}`;
+            } else {
+                line.innerHTML = text;
+            }
+            consoleBox.appendChild(line);
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+        }
+
+        function runAgentDiagnosis() {
+            const consoleBox = document.getElementById('terminal-console');
+            consoleBox.innerHTML = ''; 
+            
+            const locSelect = document.getElementById('intersection-select');
+            const locName = locSelect.options[locSelect.selectedIndex].text;
+            const cycle = document.getElementById('cycle-range').value;
+            const volume = (document.getElementById('volume-range').value / 100).toFixed(2);
+
+            logToConsole(`// 开始对 [${locName}] 实施时空流率匹配诊断...`);
+            
+            setTimeout(() => {
+                logToConsole("拉取24小时高精车辆轨迹序列数据...", "tag-parser", "数据解析 Agent");
+                logToConsole(`成功拦截轨迹特征向量，当前周期: ${cycle}s，时空流率饱和度: ${volume}。正在建立相位排队消散模型...`, "tag-parser", "数据解析 Agent");
+            }, 500);
+
+            setTimeout(() => {
+                logToConsole("接入信控配时长链推理引擎。开始追溯时空损失严重区域...", "tag-reasoner", "长链推理 Agent");
+            }, 1500);
+
+            setTimeout(() => {
+                if (volume > 0.7) {
+                    logToConsole(`【长链推理】发现异常：当前整体饱和度高达 ${volume}，周期 ${cycle}s 过长。南北直行相位在绿灯后段产生 26s 的严重空放，而东西左转车道轨迹流率严重积压，发生明显的二次排队溢出。`, "tag-reasoner", "长链推理 Agent");
+                } else {
+                    logToConsole(`【长链推理】发现异常：低饱和度 (${volume}) 下采用大周期 (${cycle}s) 配时。多相位在绿灯后段出现严重空放，通行效率损失达 38%。`, "tag-reasoner", "长链推理 Agent");
+                }
+            }, 2800);
+
+            setTimeout(() => {
+                logToConsole("深度挖掘完成。正在进行格式化数据归因，构建配时缺陷诊断意见书...", "tag-reporter", "报告生成 Agent");
+            }, 4000);
+
+            setTimeout(() => {
+                logToConsole(">> 诊断报告生成成功，已渲染至前端面板。", "tag-reporter", "报告生成 Agent");
+                populateReport(volume, cycle);
+            }, 5000);
+        }
+
+        function populateReport(volume, cycle) {
+            document.getElementById('report-panel').classList.add('report-active');
+            
+            let avgDelay = (parseFloat(volume) * 65 + (cycle - 120) * 0.2).toFixed(1);
+            let utilRate = (100 - parseFloat(volume) * 20 - (cycle > 140 ? 15 : 5)).toFixed(0);
+            let maxQueue = (parseFloat(volume) * 140).toFixed(0);
+            let unbalanceIdx = (0.45 + parseFloat(volume) * 0.3).toFixed(2);
+
+            document.getElementById('m-delay').innerText = avgDelay + 's';
+            document.getElementById('m-delay').style.color = avgDelay > 55 ? 'var(--accent-danger)' : 'var(--accent-warning)';
+            
+            document.getElementById('m-util').innerText = utilRate + '%';
+            document.getElementById('m-util').style.color = utilRate < 60 ? 'var(--accent-danger)' : 'var(--accent-success)';
+            
+            document.getElementById('m-queue').innerText = maxQueue + 'm';
+            document.getElementById('m-unbalance').innerText = unbalanceIdx;
+
+            let h1 = Math.min(95, Math.max(20, (cycle - 90) * 0.8 + 20));
+            let h2 = Math.min(85, Math.max(15, (1 - volume) * 60 + 10));
+            let h3 = Math.min(90, Math.max(25, volume * 75 - 10));
+            let h4 = Math.min(95, Math.max(30, (cycle > 140 ? 75 : 40)));
+
+            document.getElementById('bar-1').style.height = h1 + '%';
+            document.getElementById('bar-2').style.height = h2 + '%';
+            document.getElementById('bar-3').style.height = h3 + '%';
+            document.getElementById('bar-4').style.height = h4 + '%';
+
+            document.getElementById('bar-1-v').innerText = (h1 * 0.4).toFixed(0) + 's';
+            document.getElementById('bar-2-v').innerText = (h2 * 0.4).toFixed(0) + 's';
+            document.getElementById('bar-3-v').innerText = (h3 * 0.4).toFixed(0) + 's';
+            document.getElementById('bar-4-v').innerText = (h4 * 0.4).toFixed(0) + 's';
+
+            document.getElementById('issue-container').innerHTML = `
+                <li class="issue-item">
+                    <div class="issue-title">
+                        <span>南北直行相位：严重的绿灯空放缺陷</span>
+                        <span style="color: var(--accent-danger)">严重度: 高</span>
+                    </div>
+                    <div class="issue-desc">时空轨迹数据检测到绿灯后半程流率降至0.08辆/秒。当前配时提供空间过多，引发严重的时空资源浪费。</div>
+                </li>
+                <li class="issue-item warning">
+                    <div class="issue-title">
+                        <span>东西左转相位：高流率积压及二次排队风险</span>
+                        <span style="color: var(--accent-warning)">严重度: 中</span>
+                    </div>
+                    <div class="issue-desc">该相位车流消散波未能在一个周期内出清，最大排队跨越至 ${maxQueue} 米，存在严重的流率溢流隐患。</div>
+                </li>
+            `;
+        }
+    </script>
+</body>
+</html>
